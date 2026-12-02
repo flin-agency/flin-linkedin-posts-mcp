@@ -53,20 +53,20 @@ Relevant LinkedIn docs:
 14. `list_organization_posts`
 15. `get_organization_share_statistics`
 
-## Test a company Page
+## Company Page analytics (0.4.0+)
 
 Use the Community Management (analytics) connection. For flin, pass the vanity name `flin-agency` to `find_organization`. Use the returned `organization_urn` for `list_organization_posts` and `get_organization_share_statistics`. If you already know the Page URN, you can use it directly.
 
-The post finder requires `r_organization_social`. Page lookup and organic share statistics use `rw_organization_admin` and the statistics endpoint requires the authenticated Page administrator. The server issues GET requests to all three endpoints. Add the approved scopes to the analytics connection and run `login {"connection":"analytics"}` again. The local pilot installer configures both scopes and uses its own token directory.
+The post finder requires `r_organization_social`. Page lookup and organic share statistics use `rw_organization_admin` and the statistics endpoint requires the authenticated Page administrator. The server issues GET requests to all three endpoints. Add the approved scopes to the analytics connection and run `login {"connection":"analytics"}` again. In Claude Desktop, use the existing **Analytics app: permissions** field. Keep your approved personal analytics scopes too. If the field was empty, include the personal default `r_member_postAnalytics` when adding the Page scopes. Restart the server to load the new settings.
 
 The post list is ordered by creation time. It excludes unpublished and direct-sponsored posts. Pass the returned `data.next_start` as `start` to continue, including when a page has been filtered to zero posts. Statistics are organic and cover LinkedIn’s rolling 12-month reporting window. Supply the exact `post_urn` from the list for one post, or omit it for the Page aggregate. A missing statistics row is returned as `null`; an explicit zero from LinkedIn is preserved.
 
-[Seitentest in Claude Desktop](docs/claude-desktop-macos.md#flin-unternehmensseite-lokal-testen) · [LinkedIn Posts API](https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/posts-api) · [LinkedIn share statistics](https://learn.microsoft.com/en-us/linkedin/marketing/community-management/organizations/share-statistics)
+[Unternehmensseite in Claude Desktop auswerten](docs/claude-desktop-macos.md#linkedin-unternehmensseite-auswerten) · [LinkedIn Posts API](https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/posts-api) · [LinkedIn share statistics](https://learn.microsoft.com/en-us/linkedin/marketing/community-management/organizations/share-statistics)
 
 
 ## Two LinkedIn connections (0.3.2+)
 
-Version 0.3.2 introduces separate Portability and Community Management credentials and automatic stable PyPI updates at server startup. Import the 0.3.2 MCPB once to obtain the new configuration fields and launcher, then restart the server. Subsequent server updates are picked up at restart without another import; configuration-form changes still require a new MCPB.
+Version 0.3.2 introduces separate Portability and Community Management credentials and automatic stable PyPI updates at server startup. Import a 0.3.2 or newer MCPB once to obtain the new configuration fields and launcher, then restart the server. Subsequent server updates are picked up at restart without another import; configuration-form changes still require a new MCPB.
 
 - **Portability** supplies post text, dates and links through the existing app and token.
 - **Analytics** supplies metrics through a second Community Management app with `r_member_postAnalytics`.

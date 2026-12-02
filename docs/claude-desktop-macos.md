@@ -1,7 +1,7 @@
 # Installation in Claude Desktop auf macOS
 
 1. Claude Desktop auf die aktuelle Version aktualisieren. Das Paket verwendet das offizielle MCPB-Format 0.4 mit von Claude verwalteter UV/Python-Laufzeit (Apple Silicon und Intel).
-2. Unter [GitHub Releases](https://github.com/flin-agency/flin-linkedin-posts-mcp/releases/latest) die Datei `flin-linkedin-posts-mcp-0.3.2-macos.mcpb` herunterladen.
+2. Unter [GitHub Releases](https://github.com/flin-agency/flin-linkedin-posts-mcp/releases/latest) die Datei `flin-linkedin-posts-mcp-0.4.0-macos.mcpb` herunterladen.
 3. In Claude Desktop **Einstellungen → Erweiterungen → Erweiterte Einstellungen → Erweiterung installieren…** öffnen und die `.mcpb`-Datei wählen. Alternativ die Datei mit Claude Desktop öffnen. Die Bezeichnungen können je nach App-Version variieren.
 4. Die Client ID und das Client Secret der eigenen LinkedIn Developer App eintragen. Das Secret ist als sensibles Feld markiert; Claude speichert es über den geschützten Betriebssystemspeicher.
 5. In der LinkedIn Developer App unter Auth exakt `http://127.0.0.1:63141/callback` als Redirect URL hinterlegen. Denselben Wert in der Erweiterung verwenden.
@@ -21,7 +21,7 @@ OAuth-Tokens liegen unter `~/.flin-linkedin-posts-mcp/tokens.json` mit Dateirech
 
 Zum Release gehört `SHA256SUMS`. Optional im Download-Ordner mit `shasum -a 256 -c SHA256SUMS` prüfen. Die Prüfsumme erkennt beschädigte oder abweichende Downloads; sie ersetzt keine Herausgebersignatur. Das Paket ist nicht signiert oder Apple-notarisiert.
 
-**Einmaliger Wechsel von 0.3.0:** Das neue Paket 0.3.2 einmal importieren. Die alte Erweiterung hat noch keinen PyPI-Update-Starter und kann sich diesen nicht selbst nachladen.
+**Einmaliger Wechsel von 0.3.0:** Das aktuelle Paket einmal importieren. Die alte Erweiterung hat noch keinen PyPI-Update-Starter und kann sich diesen nicht selbst nachladen.
 
 **Danach:** Für Server-Updates ist kein erneuter Paketimport nötig. Claude vollständig beenden und neu öffnen (oder den MCP-Server neu starten). Der nächste Start nutzt die neueste stabile PyPI-Version. Eine bereits laufende Sitzung wird nicht mitten im Gespräch ausgetauscht. `auth_status` zeigt unter `server_version` die tatsächlich gestartete Server-Version; die Erweiterung kann in der Oberfläche weiterhin die ursprüngliche Installer-Version anzeigen.
 
@@ -35,7 +35,7 @@ Version 0.3.2 unterstützt zwei separate LinkedIn-Apps. Pro App benötigst du ei
 
 Nach der Community-Management-Freigabe die zweite Client ID, das zweite Client Secret und die Callback-URL in die optionalen Analytics-Felder eintragen. Beispiel: `http://127.0.0.1:63142/callback`, exakt so auch in der zweiten LinkedIn-App registrieren. Das zusätzliche Feld **Analytics app: permissions** kann für Post-Kennzahlen leer bleiben (Standard: `r_member_postAnalytics`). Für Follower-Verläufe `r_member_postAnalytics r_member_profileAnalytics` eintragen, sofern beide Berechtigungen freigeschaltet sind. Nach Änderungen an Berechtigungen erneut bei Analytics anmelden. Bis zur Einrichtung alle Analytics-Felder leer lassen. Die bisherigen Zugangsdaten bleiben in den bisherigen Feldern.
 
-1. Das MCPB für 0.3.2 einmal importieren, damit Claude die neuen Einstellungsfelder erhält.
+1. Bei einer Erweiterung vor 0.3.2 das aktuelle MCPB einmal importieren, damit Claude die Analytics-Einstellungsfelder erhält.
 2. Den laufenden MCP-Server neu starten.
 3. `auth_status` aufrufen: `connections` zeigt Portability und Analytics getrennt.
 4. `login` mit `{"connection":"analytics"}` ausführen. Dasselbe LinkedIn-Konto wie bei Portability verwenden.
@@ -46,11 +46,11 @@ Die zweite Token-Datei liegt standardmässig unter `~/.flin-linkedin-posts-mcp/t
 
 Post-Texte kommen weiterhin aus der ersten Verbindung, Kennzahlen aus der zweiten. Der Analytics-Scope allein erlaubt kein Auslesen persönlicher Post-Inhalte über die normale Posts API. Nicht auflösbare Post-IDs und fehlende Berechtigungen werden pro Post ausgewiesen. Die automatischen stabilen PyPI-Updates bei jedem Serverstart bleiben erhalten.
 
-## flin-Unternehmensseite lokal testen
+## LinkedIn-Unternehmensseite auswerten
 
-1. Öffne `dist/local-test/flin-linkedin-seitentest.mcpb` mit Claude Desktop. Wähle bei der Installation «flin LinkedIn – Seitentest (lokal)». Dieses Testpaket startet den Server aus dem Projektordner auf dem Mac, auf dem es erstellt wurde. Für einen anderen Mac lässt sich das Paket dort mit `uv sync --locked` und `python3 scripts/build_page_test_mcpb.py` erstellen.
-2. Trage die Client ID und das Client Secret der LinkedIn-App mit **Community Management API** ein. Die Callback-URL muss mit dem Eintrag im Auth-Tab der App übereinstimmen. Voreingestellt ist `http://127.0.0.1:63142/callback`. Das Testpaket fordert die beiden Berechtigungen `r_organization_social` und `rw_organization_admin` an. Beide müssen für die App freigeschaltet sein.
-3. Starte in einem neuen Claude-Chat den Seitentest mit «Verwende die Erweiterung Seitentest und melde mich bei LinkedIn für Analytics an.» Der Tool-Aufruf ist `login {"connection":"analytics"}`. Bestätige im Browser mit dem LinkedIn-Konto, das die flin-Seite administriert. Der Seitentest speichert seinen Login separat.
-4. Frage Claude: «Zeige mir die drei neuesten organischen Beiträge der Unternehmensseite flin-agency mit Datum, Impressionen, Klicks und Kommentaren.» Claude kann mit `find_organization {"vanity_name":"flin-agency"}` die Seite finden, ihre Beiträge mit `list_organization_posts` lesen und pro Beitrag `get_organization_share_statistics` abrufen.
+1. Öffne in der bestehenden Erweiterung «flin LinkedIn Posts» das Feld **Analytics app: permissions**. Ergänze die freigeschalteten Berechtigungen `r_organization_social rw_organization_admin`. Behalte deine persönlichen Berechtigungen bei. War das Feld bisher leer, trage für persönliche Beitragskennzahlen und Seitenanalyse `r_member_postAnalytics r_organization_social rw_organization_admin` ein. Ein bereits verwendeter Follower-Scope `r_member_profileAnalytics` kann ebenfalls stehen bleiben.
+2. Speichere die Einstellungen und starte den MCP-Server oder Claude Desktop neu. Mit dem Installer ab 0.3.2 lädt der Neustart den aktuellen Server. `auth_status` zeigt die Serverversion und die angeforderten Berechtigungen an.
+3. Rufe `login {"connection":"analytics"}` auf und bestätige die Berechtigungen mit dem Konto, das die flin-Seite administriert.
+4. Frage Claude «Zeige mir die drei neuesten organischen Beiträge von flin-agency mit Datum, Impressionen, Klicks und Kommentaren.» Die Erweiterung ermittelt mit `find_organization` die Seiten-ID, liest mit `list_organization_posts` die Beiträge und ruft mit `get_organization_share_statistics` deren Kennzahlen ab.
 
-Bei `unauthorized_scope_error` im Browser prüfe im Auth-Tab, ob die beiden Berechtigungen für genau diese App verfügbar sind. Bei einem HTTP 403 nach der Anmeldung prüfe die gewährten Berechtigungen und die Rolle des angemeldeten Kontos auf der flin-Seite. Nach einer neuen Freigabe erneut mit `connection="analytics"` anmelden.
+Bei `unauthorized_scope_error` prüfe im Auth-Tab der Community-Management-App, ob die beiden Seitenberechtigungen freigeschaltet sind. Bei HTTP 403 prüfe die gewährten Berechtigungen und die Rolle des angemeldeten Kontos auf der flin-Seite. Nach einer neuen Freigabe erneut bei Analytics anmelden.
