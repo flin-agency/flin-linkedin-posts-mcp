@@ -19,4 +19,7 @@ def test_tool_registry_exposes_expected_read_only_tools() -> None:
         "get_member_analytics",
         "get_member_follower_statistics",
         "enrich_member_posts_with_engagement",
+        "find_organization",
+        "list_organization_posts",
+        "get_organization_share_statistics",
     ]

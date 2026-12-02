@@ -32,7 +32,10 @@ async def smoke(bundle: Path, expected_version: str | None = None) -> None:
                 names = {tool.name for tool in tools.tools}
                 assert {"auth_status", "get_member_post_analytics"} <= names
                 if expected_version is not None:
-                    assert {"get_member_analytics", "get_member_follower_statistics"} <= names
+                    assert {
+                        "get_member_analytics", "get_member_follower_statistics", "find_organization",
+                        "list_organization_posts", "get_organization_share_statistics",
+                    } <= names
                 result = await session.call_tool("auth_status", {})
                 assert not result.isError
                 payload = json.loads(result.content[0].text)

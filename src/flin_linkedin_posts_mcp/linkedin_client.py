@@ -161,6 +161,29 @@ class LinkedInClient:
             api_version_override=_engagement_api_version(self.api_version),
         )
 
+    def find_organization(self, vanity_name: str) -> dict[str, Any]:
+        return self.get_json(
+            "organizations", {"q": "vanityName", "vanityName": vanity_name},
+            api_version_override=_engagement_api_version(self.api_version),
+        )
+
+    def get_organization_posts(self, organization: str, start: int, count: int) -> dict[str, Any]:
+        return self.get_json(
+            "posts", {"q": "author", "author": organization, "sortBy": "CREATED",
+                      "viewContext": "READER", "start": start, "count": count},
+            api_version_override=_engagement_api_version(self.api_version),
+        )
+
+    def get_organization_share_statistics(self, organization: str, post: str | None) -> dict[str, Any]:
+        query = urlencode({"q": "organizationalEntity", "organizationalEntity": organization})
+        if post is not None:
+            field = "shares" if post.startswith("urn:li:share:") else "ugcPosts"
+            query += f"&{field}=List({quote(post, safe='')})"
+        return self.get_json(
+            f"organizationalEntityShareStatistics?{query}",
+            api_version_override=_engagement_api_version(self.api_version),
+        )
+
     def iter_member_snapshot_elements(
         self,
         *,
@@ -174,7 +197,7 @@ class LinkedInClient:
             for element in elements:
                 if isinstance(element, Mapping):
                     yield element
-            next_start = _next_start_from_paging(payload.get("paging") if isinstance(payload, Mapping) else None)
+            next_start = next_start_from_paging(payload.get("paging") if isinstance(payload, Mapping) else None)
             if next_start is None:
                 return
             if next_start <= (start or 0):
@@ -346,7 +369,7 @@ def _engagement_api_version(api_version: str) -> str:
     return max(api_version, DEFAULT_API_VERSION)
 
 
-def _next_start_from_paging(paging: Any) -> int | None:
+def next_start_from_paging(paging: Any) -> int | None:
     if not isinstance(paging, Mapping):
         return None
     links = paging.get("links")

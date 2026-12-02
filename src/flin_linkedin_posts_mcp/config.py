@@ -8,7 +8,9 @@ from typing import Mapping
 
 DEFAULT_API_VERSION = "202610"
 MEMBER_SNAPSHOT_API_VERSION = "202312"
-MEMBER_ANALYTICS_SCOPES = frozenset({"r_member_postAnalytics", "r_member_profileAnalytics"})
+COMMUNITY_SCOPES = frozenset({
+    "r_member_postAnalytics", "r_member_profileAnalytics", "r_organization_social", "rw_organization_admin",
+})
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,7 +38,7 @@ class LinkedInPostsSettings:
             return self.analytics
         # Preserve approved single-app installations; never silently send a
         # portability-only token to the analytics API.
-        if MEMBER_ANALYTICS_SCOPES.intersection(self.scopes):
+        if COMMUNITY_SCOPES.intersection(self.scopes):
             return self
         raise ValueError(
             "Analytics connection is not configured. Set LINKEDIN_ANALYTICS_CLIENT_ID, "

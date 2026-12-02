@@ -4,8 +4,11 @@ from dataclasses import dataclass
 from typing import Any
 
 from .tools.member_posts import ANALYTICS_METRIC_TYPES
+from .tools.organization import ORGANIZATION_PATTERN, VANITY_PATTERN
+from .linkedin_client import POST_URN_RE
 
 
+ORGANIZATION_URN = {"type": "string", "pattern": ORGANIZATION_PATTERN}
 DATE_PATTERN = r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
 ANALYTICS_DATE_PROPERTIES = {
     "start_date": {"type": "string", "pattern": DATE_PATTERN, "description": "Inclusive start date (YYYY-MM-DD)."},
@@ -167,5 +170,27 @@ def tool_specs() -> list[ToolSpec]:
                 },
                 "additionalProperties": False,
             },
+        ),
+        ToolSpec(
+            name="find_organization",
+            description="Look up a LinkedIn company Page by its exact URL slug (for flin use flin-agency). Returns its organization_urn.",
+            input_schema={"type": "object", "properties": {"vanity_name": {"type": "string", "pattern": VANITY_PATTERN}},
+                          "required": ["vanity_name"], "additionalProperties": False},
+        ),
+        ToolSpec(
+            name="list_organization_posts",
+            description="Read published Page feed posts in descending creation order. Count is LinkedIn's page size. Continue with next_start even after an empty filtered page. Requires r_organization_social.",
+            input_schema={"type": "object", "properties": {
+                "organization_urn": ORGANIZATION_URN,
+                "count": {"type": "integer", "minimum": 1, "maximum": 100, "default": 10},
+                "start": {"type": "integer", "minimum": 0, "maximum": 2147483647, "default": 0},
+            }, "required": ["organization_urn"], "additionalProperties": False},
+        ),
+        ToolSpec(
+            name="get_organization_share_statistics",
+            description="Read organic Page post statistics for one confirmed post URN, or the Page aggregate when omitted. LinkedIn reporting window is 12 months. A missing row returns null. Requires rw_organization_admin.",
+            input_schema={"type": "object", "properties": {
+                "organization_urn": ORGANIZATION_URN, "post_urn": {"type": "string", "pattern": f"^{POST_URN_RE.pattern}$"},
+            }, "required": ["organization_urn"], "additionalProperties": False},
         ),
     ]
