@@ -6,11 +6,11 @@ from difflib import SequenceMatcher
 from typing import Any, Callable, Mapping
 import re
 
-from ..auth import TokenStore, load_valid_token, run_local_oauth_login, token_status_payload
-from ..config import DEFAULT_API_VERSION, LinkedInPostsSettings, MEMBER_ANALYTICS_SCOPES, MEMBER_SNAPSHOT_API_VERSION
+from ..auth import TokenStore, run_local_oauth_login, token_status_payload
+from ..config import DEFAULT_API_VERSION, LinkedInPostsSettings, COMMUNITY_SCOPES, MEMBER_SNAPSHOT_API_VERSION
 from ..errors import LinkedInAuthError, LinkedInPermissionError, LinkedInPostsError, LinkedInRateLimitError
-from ..linkedin_client import LinkedInClient, RequestBudget, normalize_post_urn
-from .common import build_entity_response, build_ok_response
+from ..linkedin_client import RequestBudget, normalize_post_urn
+from .common import as_int, build_entity_response, build_ok_response, with_linkedin_client
 
 MEMBER_SHARE_INFO_DOMAIN = "MEMBER_SHARE_INFO"
 DEFAULT_ANALYTICS_METRIC_TYPES = ("IMPRESSION", "MEMBERS_REACHED", "RESHARE", "REACTION", "COMMENT")
@@ -34,7 +34,7 @@ def auth_status(*, client: Any | None, settings: LinkedInPostsSettings, argument
     payload = token_status_payload(selected, record)
     if not arguments:
         connections = {"portability": dict(payload)}
-        if settings.analytics is not None or MEMBER_ANALYTICS_SCOPES.intersection(settings.scopes):
+        if settings.analytics is not None or COMMUNITY_SCOPES.intersection(settings.scopes):
             analytics = settings.for_connection("analytics")
             try:
                 connections["analytics"] = token_status_payload(analytics, TokenStore(analytics.token_file).load())
@@ -87,7 +87,7 @@ def list_snapshot_domains(
     settings: LinkedInPostsSettings,
     arguments: dict[str, Any],
 ) -> dict[str, Any]:
-    page_size = _as_int(arguments.get("page_size"), parameter_name="page_size", default=100, minimum=1, maximum=100)
+    page_size = as_int(arguments.get("page_size"), parameter_name="page_size", default=100, minimum=1, maximum=100)
 
     def collect(runtime_client: Any) -> list[dict[str, Any]]:
         counts: Counter[str] = Counter()
@@ -99,7 +99,7 @@ def list_snapshot_domains(
             counts[domain] += len(snapshot_data) if isinstance(snapshot_data, list) else 0
         return [{"domain": domain, "count": count} for domain, count in sorted(counts.items())]
 
-    data = _with_linkedin_client(client=client, settings=settings, callback=collect)
+    data = with_linkedin_client(client=client, settings=settings, callback=collect)
     return build_ok_response(
         data=data,
         next_after=None,
@@ -116,7 +116,7 @@ def list_member_posts(
     arguments: dict[str, Any],
 ) -> dict[str, Any]:
     include_raw = _as_bool(arguments.get("include_raw"), parameter_name="include_raw", default=False)
-    page_size = _as_int(arguments.get("page_size"), parameter_name="page_size", default=100, minimum=1, maximum=100)
+    page_size = as_int(arguments.get("page_size"), parameter_name="page_size", default=100, minimum=1, maximum=100)
     limit = _as_optional_int(arguments.get("limit"), parameter_name="limit", minimum=1, maximum=500)
     published_after = arguments.get("published_after")
     published_after_date = date.fromisoformat(published_after) if published_after is not None else None
@@ -130,7 +130,7 @@ def list_member_posts(
         posts.sort(key=lambda post: post.get("published_at") or "", reverse=True)
         return _filter_posts(posts, published_after_date=published_after_date, limit=limit)
 
-    posts = _with_linkedin_client(client=client, settings=settings, callback=collect)
+    posts = with_linkedin_client(client=client, settings=settings, callback=collect)
     return build_ok_response(
         data=posts,
         next_after=None,
@@ -147,7 +147,7 @@ def analyze_member_posts(
     arguments: dict[str, Any],
 ) -> dict[str, Any]:
     include_posts = _as_bool(arguments.get("include_posts"), parameter_name="include_posts", default=True)
-    top_n = _as_int(arguments.get("top_n"), parameter_name="top_n", default=10, minimum=1, maximum=25)
+    top_n = as_int(arguments.get("top_n"), parameter_name="top_n", default=10, minimum=1, maximum=25)
     post_limit = _as_optional_int(arguments.get("post_limit"), parameter_name="post_limit", minimum=1, maximum=500)
     published_after = arguments.get("published_after")
     published_after_date = date.fromisoformat(published_after) if published_after is not None else None
@@ -209,7 +209,7 @@ def match_drafts_to_member_posts(
             raise ValueError("Each draft must contain at most 10000 characters")
         normalized_drafts.append(draft.strip())
 
-    max_matches_per_draft = _as_int(
+    max_matches_per_draft = as_int(
         arguments.get("max_matches_per_draft"),
         parameter_name="max_matches_per_draft",
         default=3,
@@ -272,7 +272,7 @@ def get_post_social_metadata(
     def collect(runtime_client: Any) -> dict[str, Any]:
         return _normalize_social_metadata_payload(runtime_client.get_social_metadata(entity_urn))
 
-    payload = _with_linkedin_client(client=client, settings=settings, callback=collect, connection="analytics")
+    payload = with_linkedin_client(client=client, settings=settings, callback=collect, connection="analytics")
     return build_entity_response(
         payload=payload,
         api_version=max(settings.api_version, DEFAULT_API_VERSION),
@@ -366,7 +366,7 @@ def _member_analytics(
         )
         return result
 
-    payload = _with_linkedin_client(
+    payload = with_linkedin_client(
         client=client, settings=settings, callback=collect, connection="analytics",
         required_scope="r_member_postAnalytics", budget=budget,
     )
@@ -395,7 +395,7 @@ def get_member_follower_statistics(
             request_id=getattr(runtime_client, "last_request_id", None),
         )
 
-    return _with_linkedin_client(
+    return with_linkedin_client(
         client=client, settings=settings, callback=collect, connection="analytics",
         required_scope="r_member_profileAnalytics", budget=RequestBudget(4),
     )
@@ -409,9 +409,9 @@ def enrich_member_posts_with_engagement(
 ) -> dict[str, Any]:
     include_social_metadata = _as_bool(arguments.get("include_social_metadata"), parameter_name="include_social_metadata", default=False)
     include_post_analytics = _as_bool(arguments.get("include_post_analytics"), parameter_name="include_post_analytics", default=True)
-    limit = _as_int(arguments.get("limit"), parameter_name="limit", default=5, minimum=1, maximum=100)
+    limit = as_int(arguments.get("limit"), parameter_name="limit", default=5, minimum=1, maximum=100)
     metric_types = _metric_types_from_arguments(arguments.get("analytics_metric_types"))
-    budget = RequestBudget(_as_int(
+    budget = RequestBudget(as_int(
         arguments.get("max_api_calls"), parameter_name="max_api_calls", default=50, minimum=1, maximum=100,
     ))
     expected_calls = limit * (int(include_social_metadata) + (len(metric_types) if include_post_analytics else 0))
@@ -457,46 +457,6 @@ def enrich_member_posts_with_engagement(
         api_version=max(settings.api_version, DEFAULT_API_VERSION),
         request_id=getattr(client, "last_request_id", None),
     )
-
-
-def _with_linkedin_client(
-    *,
-    client: Any | None,
-    settings: LinkedInPostsSettings,
-    callback: Callable[[Any], Any],
-    connection: str = "portability",
-    required_scope: str | None = None,
-    budget: RequestBudget | None = None,
-) -> Any:
-    if client is not None:
-        return callback(client)
-    # Explicit social permissions on the primary app remain usable for legacy
-    # installations; analytics never falls back when a second app is configured.
-    if connection == "analytics" and required_scope is None and settings.analytics is None:
-        selected = settings
-    else:
-        selected = settings.for_connection(connection)
-    settings = selected
-    token = load_valid_token(settings)
-    if required_scope and token.scope is not None and required_scope not in token.scope.replace(",", " ").split():
-        raise LinkedInPermissionError(
-            f"The {connection} token lacks {required_scope}. Add it to "
-            "LINKEDIN_ANALYTICS_SCOPES (or LINKEDIN_SCOPES for a shared app), "
-            "check the app's approved permissions and rerun login "
-            f"with connection='{connection}'."
-        )
-    runtime_client = LinkedInClient(
-        access_token=token.access_token,
-        api_version=settings.api_version,
-        restli_protocol_version=settings.restli_protocol_version,
-        timeout_seconds=settings.timeout_seconds,
-        max_retries=settings.max_retries,
-        request_budget=budget,
-    )
-    try:
-        return callback(runtime_client)
-    finally:
-        runtime_client.close()
 
 
 def _enrich_posts_with_social_metadata(
@@ -561,7 +521,7 @@ def _enrich_posts(
                 _add_engagement_error(post, exc)
 
     try:
-        _with_linkedin_client(
+        with_linkedin_client(
             client=client, settings=settings, callback=collect, connection="analytics",
             required_scope=required_scope, budget=budget,
         )
@@ -839,16 +799,6 @@ def _as_bool(value: Any, *, parameter_name: str, default: bool) -> bool:
         return default
     if not isinstance(value, bool):
         raise ValueError(f"{parameter_name} must be a boolean")
-    return value
-
-
-def _as_int(value: Any, *, parameter_name: str, default: int, minimum: int, maximum: int) -> int:
-    if value is None:
-        return default
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise ValueError(f"{parameter_name} must be an integer")
-    if not minimum <= value <= maximum:
-        raise ValueError(f"{parameter_name} must be between {minimum} and {maximum}")
     return value
 
 

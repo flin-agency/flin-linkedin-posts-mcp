@@ -45,3 +45,12 @@ Nach der Community-Management-Freigabe die zweite Client ID, das zweite Client S
 Die zweite Token-Datei liegt standardmässig unter `~/.flin-linkedin-posts-mcp/tokens.analytics.json`. `logout` mit `{"connection":"analytics"}` entfernt nur diese Datei. Tokens sind lokal an die jeweilige Client ID gebunden; ein Wechsel der App erfordert einen neuen Login.
 
 Post-Texte kommen weiterhin aus der ersten Verbindung, Kennzahlen aus der zweiten. Der Analytics-Scope allein erlaubt kein Auslesen persönlicher Post-Inhalte über die normale Posts API. Nicht auflösbare Post-IDs und fehlende Berechtigungen werden pro Post ausgewiesen. Die automatischen stabilen PyPI-Updates bei jedem Serverstart bleiben erhalten.
+
+## flin-Unternehmensseite lokal testen
+
+1. Öffne `dist/local-test/flin-linkedin-seitentest.mcpb` mit Claude Desktop. Wähle bei der Installation «flin LinkedIn – Seitentest (lokal)». Dieses Testpaket startet den Server aus dem Projektordner auf dem Mac, auf dem es erstellt wurde. Für einen anderen Mac lässt sich das Paket dort mit `uv sync --locked` und `python3 scripts/build_page_test_mcpb.py` erstellen.
+2. Trage die Client ID und das Client Secret der LinkedIn-App mit **Community Management API** ein. Die Callback-URL muss mit dem Eintrag im Auth-Tab der App übereinstimmen. Voreingestellt ist `http://127.0.0.1:63142/callback`. Das Testpaket fordert die beiden Berechtigungen `r_organization_social` und `rw_organization_admin` an. Beide müssen für die App freigeschaltet sein.
+3. Starte in einem neuen Claude-Chat den Seitentest mit «Verwende die Erweiterung Seitentest und melde mich bei LinkedIn für Analytics an.» Der Tool-Aufruf ist `login {"connection":"analytics"}`. Bestätige im Browser mit dem LinkedIn-Konto, das die flin-Seite administriert. Der Seitentest speichert seinen Login separat.
+4. Frage Claude: «Zeige mir die drei neuesten organischen Beiträge der Unternehmensseite flin-agency mit Datum, Impressionen, Klicks und Kommentaren.» Claude kann mit `find_organization {"vanity_name":"flin-agency"}` die Seite finden, ihre Beiträge mit `list_organization_posts` lesen und pro Beitrag `get_organization_share_statistics` abrufen.
+
+Bei `unauthorized_scope_error` im Browser prüfe im Auth-Tab, ob die beiden Berechtigungen für genau diese App verfügbar sind. Bei einem HTTP 403 nach der Anmeldung prüfe die gewährten Berechtigungen und die Rolle des angemeldeten Kontos auf der flin-Seite. Nach einer neuen Freigabe erneut mit `connection="analytics"` anmelden.

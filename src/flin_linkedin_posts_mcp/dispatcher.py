@@ -19,10 +19,14 @@ from .tools.member_posts import (
     match_drafts_to_member_posts,
     logout,
 )
+from .tools.organization import find_organization, get_organization_share_statistics, list_organization_posts
 
 ToolHandler = Callable[[LinkedInClient | None, LinkedInPostsSettings, dict[str, Any]], dict[str, Any]]
 
 TOOL_HANDLERS: dict[str, ToolHandler] = {
+    "find_organization": find_organization,
+    "list_organization_posts": list_organization_posts,
+    "get_organization_share_statistics": get_organization_share_statistics,
     "get_member_analytics": lambda client, settings, arguments: get_member_analytics(
         client=client, settings=settings, arguments=arguments,
     ),
