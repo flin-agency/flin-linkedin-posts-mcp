@@ -19,7 +19,7 @@ def test_bundle_is_reproducible_and_excludes_local_files(tmp_path):
         assert all(not any(part in {".env", ".git", ".venv", "__pycache__", "tokens.json"} for part in Path(name).parts) for name in names)
         assert all(name in {
             "manifest.json", "pyproject.toml", "uv.lock", "README.md", "LICENSE", "SECURITY.md",
-            "desktop/server.py", "docs/claude-desktop-macos.md", "docs/security-review-2026-11-06.md", "docs/releasing.md",
+            "desktop/server.py", "docs/claude-desktop-macos.md", "docs/archive/security-review-2026-11-06.md", "docs/releasing.md",
         } for name in names)
         manifest = json.loads(archive.read("manifest.json"))
         assert manifest["user_config"]["client_secret"]["sensitive"] is True
