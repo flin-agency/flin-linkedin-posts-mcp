@@ -34,7 +34,7 @@ def find_organization(
 ) -> dict[str, Any]:
     vanity_name = arguments.get("vanity_name")
     if not isinstance(vanity_name, str) or not re.fullmatch(VANITY_PATTERN, vanity_name):
-        raise ValueError("vanity_name must be the name after /company/ in the Page URL, e.g. flin-agency")
+        raise ValueError("vanity_name must be the name after /company/ in the LinkedIn Page URL")
 
     def collect(api: LinkedInClient) -> dict[str, Any]:
         pages = []

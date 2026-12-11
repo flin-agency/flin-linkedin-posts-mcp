@@ -173,7 +173,7 @@ def tool_specs() -> list[ToolSpec]:
         ),
         ToolSpec(
             name="find_organization",
-            description="Look up a LinkedIn company Page by its exact URL slug (for flin use flin-agency). Returns its organization_urn.",
+            description="Look up a LinkedIn company Page using the slug after /company/ in its URL. Returns its organization_urn.",
             input_schema={"type": "object", "properties": {"vanity_name": {"type": "string", "pattern": VANITY_PATTERN}},
                           "required": ["vanity_name"], "additionalProperties": False},
         ),
