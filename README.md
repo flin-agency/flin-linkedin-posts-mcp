@@ -13,7 +13,7 @@ Mit diesem lokalen MCP-Server kannst du deine eigenen LinkedIn-Beiträge lesen, 
 | Die Seiten-ID anhand des Namens finden oder organische Seiten- und Beitragsstatistiken abrufen | Community Management API · `analytics` | `rw_organization_admin`. Für Statistiken braucht das angemeldete Mitglied die Seitenrolle `ADMINISTRATOR`. |
 | Optional Reaktionen nach Typ und Kommentarzusammenfassungen lesen | Community Management API · `analytics`, Endpunkt `socialMetadata` | `r_member_social_feed` für persönliche Beiträge (separate, eingeschränkte Freigabe) oder `r_organization_social_feed` für Seitenbeiträge mit passender Rolle. [Social Metadata API](https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/social-metadata-api) |
 
-**Für die flin-Seite** brauchst du `r_organization_social` und `rw_organization_admin`, um die Seite zu finden, ihre Beiträge zu lesen und deren Kennzahlen abzurufen. **Für Text und Kennzahlen deiner persönlichen Beiträge** richtest du beide Verbindungen ein und meldest dich bei beiden mit demselben LinkedIn-Konto an. Für Kennzahlen allein genügt die Analytics-Verbindung.
+**Für eine Unternehmensseite** brauchst du `r_organization_social`, um Beiträge zu lesen. Mit `rw_organization_admin` kannst du die Seiten-ID ermitteln und die organischen Kennzahlen abrufen. **Für Text und Kennzahlen deiner persönlichen Beiträge** richtest du beide Verbindungen ein und meldest dich bei beiden mit demselben LinkedIn-Konto an. Für Kennzahlen allein genügt die Analytics-Verbindung.
 
 ## 1. LinkedIn-Apps einrichten
 
@@ -62,9 +62,9 @@ Speichere die Einstellungen und starte den MCP-Server oder Claude Desktop neu. F
 | Eigene Kennzahlen | `get_member_analytics {"metric_types":["IMPRESSION"]}` | `data.metrics_by_type` enthält die von LinkedIn gelieferten Impressionen. Dafür brauchst du weder eine Post-ID noch einen Portability-Login. |
 | Followerzahlen | `get_member_follower_statistics {}` | `data.statistics` enthält die Antwort für das angemeldete Mitglied. |
 
-**Beispiel für die flin-Unternehmensseite.** Melde dich bei Analytics mit dem Konto an, das die flin-Seite administriert. Die Zahlen `123` und `456` in den Beispielen sind Platzhalter. Übernimm bei jedem Schritt die vollständige URN (LinkedIn-ID) aus der vorherigen Antwort.
+**Beispiel für eine Unternehmensseite.** Melde dich bei Analytics mit einem Konto an, das die gewünschte Seite administriert. Ersetze `dein-seitenname` durch den Teil der LinkedIn-Seiten-URL nach `/company/`. Verwende für die anschliessenden Aufrufe die vollständigen URNs (LinkedIn-IDs) aus den Antworten. Die Zahlen `123` und `456` sind Platzhalter.
 
-1. `find_organization {"vanity_name":"flin-agency"}` liefert die Seiten-ID unter `data[0].organization_urn`. Der Vanity-Name ist der Teil nach `/company/` in der Seiten-URL.
+1. `find_organization {"vanity_name":"dein-seitenname"}` liefert die Seiten-ID unter `data[0].organization_urn`.
 2. `list_organization_posts {"organization_urn":"urn:li:organization:123","count":3}` liefert veröffentlichte Beiträge in `data.posts`, jeweils mit `post_urn`. Bei bekannter Seiten-ID kannst du hier einsteigen.
 3. `get_organization_share_statistics {"organization_urn":"urn:li:organization:123","post_urn":"urn:li:share:456"}` liefert die organischen Kennzahlen eines Beitrags. Lasse `post_urn` für die Gesamtwerte der Seite weg. LinkedIn verwendet ein rollendes 12-Monats-Fenster. `statistics: null` bedeutet, dass LinkedIn keine passende Statistikzeile geliefert hat. Eine gemeldete Null bleibt `0`. [LinkedIn Share Statistics](https://learn.microsoft.com/en-us/linkedin/marketing/community-management/organizations/share-statistics)
 

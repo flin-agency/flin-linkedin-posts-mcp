@@ -41,7 +41,7 @@ Fehlen bei einem Beitrag Kennzahlen, prüfe `engagement_errors`. Vorhandene Text
 
 | Tool | Endpunkt | Was du übergibst |
 | --- | --- | --- |
-| `find_organization` | `organizations` | `vanity_name` aus der URL der Unternehmensseite, etwa `flin-agency`. |
+| `find_organization` | `organizations` | Den Teil der LinkedIn-Seiten-URL nach `/company/` als `vanity_name`. |
 | `list_organization_posts` | `posts` | Die ermittelte `organization_urn`. Die Ausgabe enthält veröffentlichte Feed-Beiträge in absteigender Erstellungsreihenfolge. |
 | `get_organization_share_statistics` | `organizationalEntityShareStatistics` | `organization_urn` für das Seitentotal, zusätzlich `post_urn` für genau einen Seitenbeitrag. |
 

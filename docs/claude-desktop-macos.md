@@ -2,7 +2,7 @@
 
 ## Erweiterung installieren
 
-1. Lade unter [GitHub Releases](https://github.com/flin-agency/flin-linkedin-posts-mcp/releases/latest) das macOS-MCPB herunter. Bei Version 0.4.0 heisst es `flin-linkedin-posts-mcp-0.4.0-macos.mcpb`.
+1. Lade die Datei `flin-linkedin-posts-mcp-0.4.1-macos.mcpb` aus dem [Release für Version 0.4.1](https://github.com/flin-agency/flin-linkedin-posts-mcp/releases/tag/v0.4.1) herunter.
 2. Öffne die Datei mit Claude Desktop oder wähle **Einstellungen → Erweiterungen → Erweiterte Einstellungen → Erweiterung installieren…**. Claude benötigt eine Version mit MCPB-0.4- und UV-Unterstützung. Beim ersten Start richtet Claude die Python-Laufzeit ein.
 3. Trage die Client ID, das Client Secret, die Callback-URL und die freigegebenen Scopes bei der passenden App ein. Client Secrets gehören in die als sensibel markierten Felder der Erweiterung. Das Desktop-Formular verlangt die Client ID der Portability-App. Für eine reine Analytics-Installation steht die manuelle Konfiguration in der README. [API-Freigaben und Feldwerte](../README.md#2-mit-dem-mcp-verbinden) · [Manuelle Konfiguration mit uvx](../README.md#manuelle-konfiguration-mit-uvx)
 4. Speichere die Einstellungen und starte den Server neu. Rufe für persönliche Beitragstexte `login {"connection":"portability"}` auf und prüfe den Zugriff mit `list_member_posts {"limit":1}`. Für Kennzahlen oder Unternehmensseiten verwendest du `login {"connection":"analytics"}`. Der Browser muss die Weiterleitung an denselben Rechner zurückgeben.
@@ -11,7 +11,7 @@
 
 1. Trage unter **Analytics app: permissions** für die Unternehmensseite `r_organization_social rw_organization_admin` ein. Wenn du mit der App auch persönliche Post-Kennzahlen abrufst, lautet der vollständige Wert `r_member_postAnalytics r_organization_social rw_organization_admin`. Für freigegebene persönliche Followerzahlen ergänze `r_member_profileAnalytics`.
 2. Starte den Server nach dem Speichern neu. Rufe `login {"connection":"analytics"}` auf und bestätige die Berechtigungen mit dem Konto, das die Seite administriert.
-3. Frage Claude «Zeige mir die drei neuesten organischen Beiträge der LinkedIn-Seite flin-agency mit Datum, Impressionen, Klicks und Kommentaren.» Überprüfe den Seitennamen und die zurückgegebenen Post-IDs. [Einzelne Tool-Aufrufe und erwartete Ergebnisse](../README.md#3-zugriff-mit-einem-datenabruf-prüfen)
+3. Kopiere die URL deiner Unternehmensseite. Frage Claude «Zeige mir für diese LinkedIn-Seite die drei neuesten organischen Beiträge mit Datum, Impressionen, Klicks und Kommentaren» und füge die URL hinzu. Überprüfe den Seitennamen und die zurückgegebenen Post-IDs. [Einzelne Tool-Aufrufe und erwartete Ergebnisse](../README.md#3-zugriff-mit-einem-datenabruf-prüfen)
 
 ## Updates und Prüfsumme
 
