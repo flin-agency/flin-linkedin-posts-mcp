@@ -19,7 +19,7 @@ def build_bundle(output_dir: Path, *, root: Path = ROOT) -> Path:
     files = [root / name for name in (
         "manifest.json", "README.md", "LICENSE",
         "SECURITY.md", "desktop/server.py", "docs/claude-desktop-macos.md",
-        "docs/security-review-2026-11-06.md", "docs/releasing.md",
+        "docs/archive/security-review-2026-11-06.md", "docs/releasing.md",
     )]
     output_dir.mkdir(parents=True, exist_ok=True)
     output = output_dir / f"flin-linkedin-posts-mcp-{version}-macos.mcpb"

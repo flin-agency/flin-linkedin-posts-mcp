@@ -1,169 +1,88 @@
-# flin-linkedin-posts-mcp
+# flin LinkedIn Posts MCP
 
-`flin-linkedin-posts-mcp` is a local MCP server for reading personal LinkedIn posts and analyzing the organic posts of a company Page you administer.
+Mit diesem lokalen MCP-Server kannst du deine eigenen LinkedIn-Beiträge lesen, ihre Reichweite auswerten und die organischen Beiträge einer Unternehmensseite analysieren, die du administrierst. Die Anmeldung läuft über LinkedIn im Browser. Der Server hat ausschliesslich lesende LinkedIn-Tools.
 
-It uses LinkedIn member OAuth login and the Member Data Portability API. Each user runs the MCP locally, signs into their own LinkedIn account in the system browser, and stores their token on their own machine.
+## Welchen API-Zugang brauchst du?
 
-The MCP supports two login flows:
+| Was möchtest du tun? | LinkedIn-Produkt und Verbindung | Benötigte OAuth-Berechtigung (Scope) |
+| --- | --- | --- |
+| Texte, Datum und Links deiner veröffentlichten Beiträge lesen | Member Data Portability API (Member) · `portability` | `r_dma_portability_self_serve` |
+| Impressionen, Reichweite und Interaktionen deiner Beiträge auswerten, einzeln oder insgesamt | Community Management API · `analytics` | `r_member_postAnalytics` |
+| Deine Followerzahl oder die tägliche Entwicklung abrufen | Community Management API · `analytics` | `r_member_profileAnalytics` |
+| Veröffentlichte Beiträge einer Unternehmensseite mit bekannter Seiten-ID lesen | Community Management API · `analytics` | `r_organization_social` und eine passende Seitenrolle |
+| Die Seiten-ID anhand des Namens finden oder organische Seiten- und Beitragsstatistiken abrufen | Community Management API · `analytics` | `rw_organization_admin`. Für Statistiken braucht das angemeldete Mitglied die Seitenrolle `ADMINISTRATOR`. |
+| Optional Reaktionen nach Typ und Kommentarzusammenfassungen lesen | Community Management API · `analytics`, Endpunkt `socialMetadata` | `r_member_social_feed` für persönliche Beiträge (separate, eingeschränkte Freigabe) oder `r_organization_social_feed` für Seitenbeiträge mit passender Rolle. [Social Metadata API](https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/social-metadata-api) |
 
-- Regular 3-legged OAuth with a client secret. This is the recommended local setup for most LinkedIn Developer apps.
-- Native OAuth PKCE. This does not require a client secret, but LinkedIn must explicitly enable the Native PKCE protocol for your app.
+**Für die flin-Seite** brauchst du `r_organization_social` und `rw_organization_admin`, um die Seite zu finden, ihre Beiträge zu lesen und deren Kennzahlen abzurufen. **Für Text und Kennzahlen deiner persönlichen Beiträge** richtest du beide Verbindungen ein und meldest dich bei beiden mit demselben LinkedIn-Konto an. Für Kennzahlen allein genügt die Analytics-Verbindung.
 
-## Important Access Requirement
+## 1. LinkedIn-Apps einrichten
 
-This MCP does not bypass LinkedIn API approval. Each user should create their own LinkedIn Developer app with access to Member Data Portability API (Member) and the `r_dma_portability_self_serve` permission. Without that product/scope, LinkedIn returns `403 ACCESS_DENIED` for `memberSnapshotData`.
+### Persönliche Beitragstexte über Portability
 
-Native PKCE is a separate LinkedIn app capability. If LinkedIn shows `Not enough permissions to access Native PKCE protocol`, use the regular 3-legged OAuth setup below or ask LinkedIn to enable Native PKCE for the app.
+1. Erstelle für dein eigenes LinkedIn-Konto im Developer Portal unter **My apps → Create app** eine App. Wähle im Feld **LinkedIn Page** die von LinkedIn vorgegebene «Member Data Portability (Member) Default Company». Die Freigabe richtet sich an Mitglieder mit Profilstandort in der Schweiz oder im Europäischen Wirtschaftsraum. [Developer Portal](https://www.linkedin.com/developers/apps) · [Vorgegebene LinkedIn-Seite](https://www.linkedin.com/company/member-data-portability-member-default-company) · [Berechtigte Profilstandorte](https://www.linkedin.com/help/linkedin/answer/a6214075)
+2. Öffne **Products → Member Data Portability API (Member) → Request access** und bestätige die Bedingungen. Sobald das Produkt unter **Added products** steht, prüfe unter **Auth → OAuth 2.0 scopes**, ob `r_dma_portability_self_serve` angeboten wird. [LinkedIns Anleitung für den Eigenzugriff](https://learn.microsoft.com/en-us/linkedin/dma/member-data-portability/member-data-portability-member/)
+3. Öffne **Auth → Authorized redirect URLs for your app** und registriere `http://127.0.0.1:63141/callback`. Aus demselben Tab brauchst du anschliessend **Client ID** und **Client Secret**.
 
-Relevant LinkedIn docs:
+### Persönliche Kennzahlen und Unternehmensseiten über Community Management
 
-- 3-legged OAuth: https://learn.microsoft.com/en-us/linkedin/shared/authentication/authorization-code-flow
-- Native OAuth PKCE: https://learn.microsoft.com/en-us/linkedin/shared/authentication/authorization-code-flow-native
-- Member Snapshot API: https://learn.microsoft.com/en-us/linkedin/dma/member-data-portability/shared/member-snapshot-api
-- Snapshot domains: https://learn.microsoft.com/en-us/linkedin/dma/member-data-portability/shared/snapshot-domain
-- API access overview: https://learn.microsoft.com/en-us/linkedin/shared/authentication/getting-access
+1. Verwende eine bereits für Community Management freigegebene App. Für einen neuen Antrag erstelle eine **separate App ohne weitere API-Produkte**. Ordne sie deiner Unternehmensseite zu. Unter **Settings** findest du die App-Verifizierung. Eine Person mit Super-Admin-Rechten auf der Seite muss die Zuordnung über den Verifizierungslink bestätigen. [Developer Portal](https://www.linkedin.com/developers/apps) · [App mit einer Seite verknüpfen](https://www.linkedin.com/help/linkedin/answer/a548360) · [Vorgaben zur App-Auswahl](https://learn.microsoft.com/en-us/linkedin/marketing/community-management/community-management-overview)
+2. Beantrage unter **Products → Community Management API → Request access** den **Development Tier** für Entwicklung und Tests. Halte den eingetragenen Firmennamen, die Geschäftsadresse, eine verifizierbare geschäftliche E-Mail-Adresse, die Website, die Datenschutzerklärung und eine Beschreibung des Einsatzzwecks bereit. Für den produktiven Betrieb beantragst du nach der Development-Freigabe den **Standard Tier**. LinkedIn verlangt dafür unter anderem einen Prüfzugang und eine herunterladbare Bildschirmaufnahme der beantragten Funktionen. [Antrags- und Review-Anforderungen](https://learn.microsoft.com/en-us/linkedin/marketing/community-management-app-review) · [Zugriffsstufen](https://learn.microsoft.com/en-us/linkedin/marketing/increasing-access)
+3. Prüfe nach der Freigabe unter **Auth → OAuth 2.0 scopes** die Berechtigungen aus der Tabelle. Registriere in **dieser App** die Callback-URL `http://127.0.0.1:63142/callback` und verwende ihre eigene Client ID und ihr eigenes Client Secret. Die App-Verifizierung und die Seitenrolle des später angemeldeten Mitglieds werden separat geprüft. [Posts API](https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/posts-api) · [Seitenstatistiken und Rollen](https://learn.microsoft.com/en-us/linkedin/marketing/community-management/organizations/share-statistics)
 
-## Features
+## 2. Mit dem MCP verbinden
 
-- Browser-based LinkedIn login with regular OAuth or native PKCE
-- Local token storage outside the repository
-- Auth status and logout tools
-- Snapshot domain count/debug tool
-- Authenticated member post/share listing from `MEMBER_SHARE_INFO`
-- Post analysis for counts, text length, hashtags, mentions, and top terms
-- Best-effort extraction of engagement counters when they are present in snapshot rows
-- Draft-to-published matching based on provided draft texts
-- Optional engagement enrichment via LinkedIn `socialMetadata` and `memberCreatorPostAnalytics`
+Lade die macOS-Datei `.mcpb` aus dem aktuellen Release und öffne sie in Claude Desktop. Unter **Einstellungen → Erweiterungen → flin LinkedIn Posts** trägst du die Werte je App ein. Für den regulären OAuth-Login brauchst du jeweils das Client Secret. Native PKCE funktioniert nur, wenn LinkedIn es für die betreffende App freigeschaltet hat. [Download](https://github.com/flin-agency/flin-linkedin-posts-mcp/releases/latest) · [Installation auf macOS](https://github.com/flin-agency/flin-linkedin-posts-mcp/blob/main/docs/claude-desktop-macos.md) · [LinkedIn OAuth](https://learn.microsoft.com/en-us/linkedin/shared/authentication/authorization-code-flow)
 
-## MCP Tools
+| Feld in der Erweiterung | Portability app | Analytics app |
+| --- | --- | --- |
+| Client ID und Client Secret | Werte der Portability-App | Werte der Community-Management-App |
+| OAuth callback URL | `http://127.0.0.1:63141/callback` | `http://127.0.0.1:63142/callback` |
+| permissions | `r_dma_portability_self_serve` | Alle für deinen Anwendungsfall freigegebenen Scopes, durch Leerzeichen getrennt |
 
-1. `auth_status`
-2. `login`
-3. `logout`
-4. `list_snapshot_domains`
-5. `list_member_posts`
-6. `analyze_member_posts`
-7. `match_drafts_to_member_posts`
-8. `get_post_social_metadata`
-9. `get_member_post_analytics`
-10. `get_member_analytics`
-11. `get_member_follower_statistics`
-12. `enrich_member_posts_with_engagement`
-13. `find_organization`
-14. `list_organization_posts`
-15. `get_organization_share_statistics`
+**Was ins Feld «Analytics app: permissions» gehört**
 
-## Company Page analytics (0.4.0+)
+| Gewünschte Auswertung | Vollständiger Feldwert |
+| --- | --- |
+| Nur persönliche Post-Kennzahlen | `r_member_postAnalytics` (Standard bei leerem Feld) |
+| Persönliche Post-Kennzahlen und Followerzahlen | `r_member_postAnalytics r_member_profileAnalytics` |
+| Nur Unternehmensseite | `r_organization_social rw_organization_admin` |
+| Persönliche Post-Kennzahlen und Unternehmensseite | `r_member_postAnalytics r_organization_social rw_organization_admin` |
 
-Use the Community Management (analytics) connection. For flin, pass the vanity name `flin-agency` to `find_organization`. Use the returned `organization_urn` for `list_organization_posts` and `get_organization_share_statistics`. If you already know the Page URN, you can use it directly.
+Ein eigener Feldwert ersetzt den Standard. Wenn du zusätzlich Followerzahlen brauchst, ergänze den freigegebenen Scope `r_member_profileAnalytics`. Für reine Portability-Nutzung lässt du alle Analytics-Felder leer. Das Desktop-Formular verlangt eine Portability-Client-ID. Wenn du ausschliesslich eine Community-Management-App hast, verwende die [manuelle Konfiguration](#manuelle-konfiguration-mit-uvx).
 
-The post finder requires `r_organization_social`. Page lookup and organic share statistics use `rw_organization_admin` and the statistics endpoint requires the authenticated Page administrator. The server issues GET requests to all three endpoints. Add the approved scopes to the analytics connection and run `login {"connection":"analytics"}` again. In Claude Desktop, use the existing **Analytics app: permissions** field. Keep your approved personal analytics scopes too. If the field was empty, include the personal default `r_member_postAnalytics` when adding the Page scopes. Restart the server to load the new settings.
+Speichere die Einstellungen und starte den MCP-Server oder Claude Desktop neu. Führe danach im MCP-Client `login {"connection":"portability"}` für Beitragstexte oder `login {"connection":"analytics"}` für Kennzahlen und Seiten aus. Bestätige den Zugriff im Browser mit dem vorgesehenen Konto. Nach einer Scope-Erweiterung braucht die betroffene Verbindung eine neue Anmeldung.
 
-The post list is ordered by creation time. It excludes unpublished and direct-sponsored posts. Pass the returned `data.next_start` as `start` to continue, including when a page has been filtered to zero posts. Statistics are organic and cover LinkedIn’s rolling 12-month reporting window. Supply the exact `post_urn` from the list for one post, or omit it for the Page aggregate. A missing statistics row is returned as `null`; an explicit zero from LinkedIn is preserved.
+## 3. Zugriff mit einem Datenabruf prüfen
 
-[Unternehmensseite in Claude Desktop auswerten](docs/claude-desktop-macos.md#linkedin-unternehmensseite-auswerten) · [LinkedIn Posts API](https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/posts-api) · [LinkedIn share statistics](https://learn.microsoft.com/en-us/linkedin/marketing/community-management/organizations/share-statistics)
+`auth_status {}` zeigt unter `data.connections` die angeforderten Scopes (`requested_scopes`) und, sofern LinkedIn sie mitliefert, die Scopes des gespeicherten Tokens (`scope`). Für eine reine Analytics-Installation lies `data.connections.analytics`. Ein erfolgreicher Datenabruf prüft zusätzlich die Freigabe für den jeweiligen Endpunkt.
 
+| Was prüfst du? | Tool-Aufruf im MCP-Client | Erwartetes Ergebnis |
+| --- | --- | --- |
+| Eigene Texte | `list_member_posts {"limit":1}` | `data` enthält höchstens einen eigenen veröffentlichten Beitrag aus dem Snapshot. |
+| Eigene Kennzahlen | `get_member_analytics {"metric_types":["IMPRESSION"]}` | `data.metrics_by_type` enthält die von LinkedIn gelieferten Impressionen. Dafür brauchst du weder eine Post-ID noch einen Portability-Login. |
+| Followerzahlen | `get_member_follower_statistics {}` | `data.statistics` enthält die Antwort für das angemeldete Mitglied. |
 
-## Two LinkedIn connections (0.3.2+)
+**Beispiel für die flin-Unternehmensseite.** Melde dich bei Analytics mit dem Konto an, das die flin-Seite administriert. Die Zahlen `123` und `456` in den Beispielen sind Platzhalter. Übernimm bei jedem Schritt die vollständige URN (LinkedIn-ID) aus der vorherigen Antwort.
 
-Version 0.3.2 introduces separate Portability and Community Management credentials and automatic stable PyPI updates at server startup. Import a 0.3.2 or newer MCPB once to obtain the new configuration fields and launcher, then restart the server. Subsequent server updates are picked up at restart without another import; configuration-form changes still require a new MCPB.
+1. `find_organization {"vanity_name":"flin-agency"}` liefert die Seiten-ID unter `data[0].organization_urn`. Der Vanity-Name ist der Teil nach `/company/` in der Seiten-URL.
+2. `list_organization_posts {"organization_urn":"urn:li:organization:123","count":3}` liefert veröffentlichte Beiträge in `data.posts`, jeweils mit `post_urn`. Bei bekannter Seiten-ID kannst du hier einsteigen.
+3. `get_organization_share_statistics {"organization_urn":"urn:li:organization:123","post_urn":"urn:li:share:456"}` liefert die organischen Kennzahlen eines Beitrags. Lasse `post_urn` für die Gesamtwerte der Seite weg. LinkedIn verwendet ein rollendes 12-Monats-Fenster. `statistics: null` bedeutet, dass LinkedIn keine passende Statistikzeile geliefert hat. Eine gemeldete Null bleibt `0`. [LinkedIn Share Statistics](https://learn.microsoft.com/en-us/linkedin/marketing/community-management/organizations/share-statistics)
 
-- **Portability** supplies post text, dates and links through the existing app and token.
-- **Analytics** supplies metrics through a second Community Management app with `r_member_postAnalytics`.
-- Authenticate the **same LinkedIn member** in both connections. The server does not compare app-scoped member IDs. LinkedIn checks ownership on each analytics request; an ownership error is returned rather than treated as zero engagement.
-- The analytics permission does not grant post-content access through the Posts API; that requires the separately restricted `r_member_social` permission.
+## Wenn der Zugriff scheitert
 
-Use `login {"connection":"analytics"}` for the second login. `login {}` continues to use portability. `auth_status {}` includes both local connection states; it does not prove API approval. `logout {"connection":"analytics"}` removes only the second token. Explicit `auth_status {"connection":"analytics"}` inspects that connection on its own.
+| Symptom | Was du prüfen kannst |
+| --- | --- |
+| Produkt fehlt oder lässt sich im Portal nicht beantragen | Für Portability die vorgegebene Member-Seite und den Profilstandort prüfen. Für Community Management eine neue App ohne weitere Produkte mit der verifizierten Unternehmensseite verwenden. |
+| `unauthorized_scope_error` beim Login | Vergleiche jeden Eintrag im Feld «permissions» mit **Auth → OAuth 2.0 scopes** derselben App. Speichere die freigegebenen Scopes mit Leerzeichen, starte den Server neu und melde dich bei dieser Verbindung an. |
+| Falsche Redirect-URL oder Timeout | Vergleiche Schema, Host, Port und Pfad in Portal und MCP zeichengetreu. Öffne den Login erneut und schliesse ihn im Browser auf demselben Rechner ab. |
+| `Not enough permissions to access Native PKCE protocol` | Trage für reguläres OAuth das Client Secret und die registrierte Callback-URL der betreffenden App ein. [Native PKCE bei LinkedIn](https://learn.microsoft.com/en-us/linkedin/shared/authentication/authorization-code-flow-native) |
+| `401` oder abgelaufener Token | Melde die betroffene Verbindung mit `login` erneut an. Der Server nutzt einen vorhandenen Refresh-Token, sofern LinkedIn einen ausgestellt hat. |
+| `403 ACCESS_DENIED` trotz Login | Bei persönlichen Texten Produkt und Member-Scope prüfen. Bei persönlichen Kennzahlen mit dem Konto anmelden, das den Beitrag veröffentlicht hat. Bei Seiten zusätzlich die Rolle des angemeldeten Kontos auf genau dieser Seite prüfen. Vergleiche anschliessend `requested_scopes` und `scope`. |
+| `429` bei der Auswertung | Prüfe das Kontingent der App im Developer Portal. Im Development Tier gelten 100 Aufrufe pro Mitglied und 500 pro App in 24 Stunden. Persönliche Post-Analytics brauchen einen Aufruf pro ausgewählter Kennzahl, zuzüglich Wiederholungen. [LinkedIn-Limits](https://learn.microsoft.com/en-us/linkedin/marketing/increasing-access) |
 
-See [activation and live verification](docs/linkedin-analytics-access-application.md).
+## Manuelle Konfiguration mit uvx
 
-## Personal analytics with Community Management access
-
-The Development tier supports the personal analytics tools when the app has the relevant permissions and the member has consented through `login {"connection":"analytics"}`. Product approval does not update an existing token automatically.
-
-- `get_member_post_analytics`: metrics for one confirmed `share`/`ugcPost` URN.
-- `get_member_analytics`: LinkedIn's aggregate metrics across your posts, including deduplicated reach; no post URN or portability login needed.
-- Both accept `metric_types`, `start_date`, `end_date` (exclusive), and `aggregation: "TOTAL"` or `"DAILY"`. Dates use `YYYY-MM-DD`; omit them for lifetime results. Totals are in `metrics_by_type`, daily points with their original date ranges in `series_by_type`. Missing data stays missing.
-- `get_member_follower_statistics`: lifetime follower count or daily follower statistics with the same date filters; requires `r_member_profileAnalytics`. The original response is preserved under `statistics`.
-- Daily metrics exclude reach, link clicks, follower gains and profile views; single-post daily impressions are also unsupported. Daily defaults automatically select supported metrics. Explicit unsupported combinations are rejected before any API request.
-
-For a low-quota first check, call `get_member_analytics {"metric_types":["IMPRESSION"],"start_date":"2026-11-01","end_date":"2026-11-21"}`. For a single post, add its confirmed `post_urn` and use `get_member_post_analytics`.
-
-Each selected metric costs one API request plus retries, including aggregate requests. Aggregate requests avoid one request per post and metric. The Development tier allows 100 calls/member/day and 500 calls/app/day; these tools use GET/FINDER only, never BATCH_GET. A 429 stops the invocation immediately. The per-invocation safety budget does not track daily usage. See the [activation guide](docs/linkedin-analytics-access-application.md) for permissions and live verification.
-
-## Configuration
-
-Required for login:
-
-- `LINKEDIN_CLIENT_ID`: LinkedIn Developer app client ID
-
-Recommended for regular 3-legged OAuth:
-
-- `LINKEDIN_CLIENT_SECRET`: LinkedIn Developer app client secret. If set, `LINKEDIN_OAUTH_FLOW` defaults to `authorization_code`.
-- `LINKEDIN_REDIRECT_URI`: exact local callback URI registered in the LinkedIn app, for example `http://127.0.0.1:63141/callback`.
-
-Optional:
-
-- `LINKEDIN_OAUTH_FLOW`: `authorization_code` or `native_pkce`. Defaults to `authorization_code` when `LINKEDIN_CLIENT_SECRET` is set, otherwise `native_pkce`.
-- `LINKEDIN_SCOPES`: defaults to `r_dma_portability_self_serve`
-- `LINKEDIN_API_VERSION`: defaults to `202610` for Marketing API requests; engagement requests use at least `202610`. Member Snapshot requests always use `202312`.
-- `LINKEDIN_RESTLI_PROTOCOL_VERSION`: defaults to `2.0.0`
-- `LINKEDIN_TIMEOUT_SECONDS`: defaults to `30`
-- `LINKEDIN_MAX_RETRIES`: defaults to `3`
-- `LINKEDIN_OAUTH_TIMEOUT_SECONDS`: defaults to `300`
-- `LINKEDIN_TOKEN_FILE`: defaults to `~/.flin-linkedin-posts-mcp/tokens.json`
-
-Optional second-app configuration (leave all fields empty until ready):
-
-- `LINKEDIN_ANALYTICS_CLIENT_ID`: Community Management app ID.
-- `LINKEDIN_ANALYTICS_CLIENT_SECRET`: second app secret for regular OAuth.
-- `LINKEDIN_ANALYTICS_REDIRECT_URI`: registered callback, e.g. `http://127.0.0.1:63142/callback`.
-- `LINKEDIN_ANALYTICS_SCOPES`: defaults to `r_member_postAnalytics`. Add `r_member_profileAnalytics` for follower statistics if approved, then log into analytics again. Available as an optional desktop setting; leaving it empty keeps the default.
-- `LINKEDIN_ANALYTICS_OAUTH_FLOW`: inferred from the second secret, independently of the first app.
-- `LINKEDIN_ANALYTICS_TOKEN_FILE`: defaults to a sibling of the first token file, normally `tokens.analytics.json`. The two token files must differ.
-
-New tokens are bound to the app ID. Changing an app ID requires login again. The first app's existing tokens remain compatible. Approved installations that already have a member analytics scope on the first app can continue using one connection when no second app is configured.
-
-Additional LinkedIn access may be required for engagement enrichment:
-
-- `socialMetadata` access for comment and reaction summaries
-- `r_member_postAnalytics` for member post impressions, reach, reactions, comments, and reshares
-
-The Marketing API default remains the supported October 2026 version (`202610`).
-The [Member Snapshot API](https://learn.microsoft.com/en-us/linkedin/dma/member-data-portability/shared/member-snapshot-api)
-only supports `202312`. Post listing, analysis, draft matching, and snapshot-domain discovery
-always use that version, regardless of `LINKEDIN_API_VERSION`. The Marketing API version
-calendar does not apply to this endpoint. Engagement requests use `202610` when configured
-with an older version, and preserve newer explicit versions.
-Check the [LinkedIn migration table](https://learn.microsoft.com/en-us/linkedin/marketing/integrations/migrations)
-when upgrading. API version updates do not grant additional OAuth permissions.
-
-See `docs/linkedin-analytics-access-application.md` for Community Management API application steps,
-request copy, privacy-policy notes, and the MCP configuration to use after LinkedIn approves
-`r_member_postAnalytics`.
-
-The MCP intentionally does not require `LINKEDIN_ACCESS_TOKEN` anymore. Tokens are created through the `login` tool.
-
-## LinkedIn Developer App Setup
-
-1. Create or open a LinkedIn Developer app.
-2. Add/obtain access to `Member Data Portability API (Member)`.
-3. Make sure the app can request `r_dma_portability_self_serve`.
-4. For regular 3-legged OAuth, add an exact loopback redirect URL in the app's Auth tab, for example `http://127.0.0.1:63141/callback`.
-5. Set `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET`, and `LINKEDIN_REDIRECT_URI` to the same redirect URL.
-6. For native PKCE only, ask LinkedIn to enable Native PKCE OAuth for the app, omit `LINKEDIN_CLIENT_SECRET`, and configure loopback redirect URIs as LinkedIn requires.
-
-## Claude Desktop on macOS: installable extension
-
-Download the `.mcpb` file from [GitHub Releases](https://github.com/flin-agency/flin-linkedin-posts-mcp/releases/latest) and install it in Claude Desktop's Extensions settings. The extension prompts for your LinkedIn app credentials; the client secret is marked sensitive. A current Claude Desktop with MCPB 0.4 / UV support manages Python. The extension fetches the latest stable server from PyPI at every server start; restarting Claude applies new server releases without reinstalling the extension.
-
-[Schritt-für-Schritt-Anleitung auf Deutsch](docs/claude-desktop-macos.md) · [Security review](docs/security-review-2026-11-06.md) · [Security model](SECURITY.md)
-
-The LinkedIn API approval described above is still required. Releases include `SHA256SUMS`; the bundle is unsigned.
-
-## Claude Desktop Configuration (manual alternative)
-
-For automatic stable PyPI updates at each start (requires `uv`):
+Beispiel für einen MCP-Client mit `uvx` im Suchpfad und **ausschliesslich Seitenanalyse**. Ersetze die beiden Platzhalter durch die Werte deiner Community-Management-App. Speichere das Secret in deiner lokalen MCP-Konfiguration. Der Aufruf `login {"connection":"analytics"}` erzeugt den Token.
 
 ```json
 {
@@ -172,92 +91,21 @@ For automatic stable PyPI updates at each start (requires `uv`):
       "command": "uvx",
       "args": ["--refresh", "--prerelease", "disallow", "flin-linkedin-posts-mcp@latest"],
       "env": {
-        "LINKEDIN_CLIENT_ID": "<YOUR_LINKEDIN_CLIENT_ID>",
-        "LINKEDIN_CLIENT_SECRET": "<YOUR_LINKEDIN_CLIENT_SECRET>",
-        "LINKEDIN_REDIRECT_URI": "http://127.0.0.1:63141/callback",
-        "LINKEDIN_SCOPES": "r_dma_portability_self_serve",
-        "LINKEDIN_API_VERSION": "202610"
+        "LINKEDIN_ANALYTICS_CLIENT_ID": "<CLIENT_ID>",
+        "LINKEDIN_ANALYTICS_CLIENT_SECRET": "<CLIENT_SECRET>",
+        "LINKEDIN_ANALYTICS_REDIRECT_URI": "http://127.0.0.1:63142/callback",
+        "LINKEDIN_ANALYTICS_SCOPES": "r_organization_social rw_organization_admin"
       }
     }
   }
 }
 ```
 
-For local development from this repository:
+Für Portability setzt du im selben `env`-Objekt `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET`, `LINKEDIN_REDIRECT_URI` und `LINKEDIN_SCOPES` mit den Werten der Portability-Spalte. Beide Variablengruppen können nebeneinander stehen. [Beispiel für die Umgebungsvariablen](https://github.com/flin-agency/flin-linkedin-posts-mcp/blob/main/.env.example)
 
-```json
-{
-  "mcpServers": {
-    "flin-linkedin-posts-mcp": {
-      "command": "uv",
-      "args": ["run", "flin-linkedin-posts-mcp"],
-      "cwd": "/path/to/flin-linkedin-posts-mcp",
-      "env": {
-        "LINKEDIN_CLIENT_ID": "<YOUR_LINKEDIN_CLIENT_ID>",
-        "LINKEDIN_CLIENT_SECRET": "<YOUR_LINKEDIN_CLIENT_SECRET>",
-        "LINKEDIN_REDIRECT_URI": "http://127.0.0.1:63141/callback",
-        "LINKEDIN_SCOPES": "r_dma_portability_self_serve",
-        "LINKEDIN_API_VERSION": "202610"
-      }
-    }
-  }
-}
-```
+## Betrieb und weitere Dokumentation
 
-After adding the config, restart the MCP host and call:
-
-1. `auth_status`
-2. `login`
-3. `list_snapshot_domains`
-4. `list_member_posts` or `analyze_member_posts`
-5. `match_drafts_to_member_posts` if you want to compare draft text to published posts
-6. `get_post_social_metadata`, `get_member_post_analytics`, or `enrich_member_posts_with_engagement` if your LinkedIn app has the required engagement scopes
-
-## Local Development
-
-```bash
-python3 -m pip install -e '.[dev]'
-pytest -q
-ruff check .
-```
-
-## Packaging
-
-Build the desktop bundle with `python scripts/build_mcpb.py` after `uv lock --check`. Only the launcher, minimal dependency-free project metadata, and allowlisted documentation enter `dist/desktop/`; a SHA-256 checksum accompanies the archive. The runtime server comes from PyPI and is intentionally not fixed by the repository lockfile. See [release requirements](docs/releasing.md): every version release must publish both PyPI distributions and a new desktop bundle through the Release workflow.
-
-```bash
-python3 -m build
-```
-
-The package entry point is:
-
-```bash
-flin-linkedin-posts-mcp
-```
-
-## Troubleshooting
-
-- `LINKEDIN_CLIENT_ID is required before running login`: set `LINKEDIN_CLIENT_ID` in the MCP config.
-- `Not enough permissions to access Native PKCE protocol`: the LinkedIn app does not have Native PKCE enabled. Set `LINKEDIN_CLIENT_SECRET` and `LINKEDIN_REDIRECT_URI` to use regular 3-legged OAuth, or ask LinkedIn to enable Native PKCE for the app.
-- `LINKEDIN_REDIRECT_URI is required when LINKEDIN_OAUTH_FLOW=authorization_code`: add the same exact local callback URL to the LinkedIn app's Auth tab and to the MCP config.
-- `403 ACCESS_DENIED` for `partnerApiMemberSnapshotData`: the LinkedIn Developer app/token likely does not have Member Data Portability API access or `r_dma_portability_self_serve`.
-- `LinkedIn token has expired`: run `login` again. If LinkedIn issued a refresh token, the MCP attempts a refresh automatically before requiring login.
-- `Timed out waiting for LinkedIn OAuth callback`: rerun `login` and complete the browser flow within `LINKEDIN_OAUTH_TIMEOUT_SECONDS`.
-- `403 ACCESS_DENIED` on `socialMetadata` or `memberCreatorPostAnalytics`: the LinkedIn app/token does not have the extra engagement permissions needed for those tools.
-- `426 NONEXISTENT_VERSION` on `memberSnapshotData`: upgrade to `0.2.9` or later and restart the MCP host. Version `0.2.8` incorrectly sent the Marketing API version to the snapshot endpoint; the fix pins snapshot requests to `202312`.
-
-## Notes
-
-- The MCP reads only the authenticated member's own snapshot data.
-- It does not support arbitrary-author LinkedIn post lookup.
-- `MEMBER_SHARE_INFO` is snapshot/export-style data, so field names can vary. The normalizer is intentionally tolerant and keeps `include_raw=true` available for debugging.
-- LinkedIn's portability data for `Shares` is documented around fields like date, link, commentary, media URL, and visibility. Likes, comments, and impressions are exposed only if they appear in the snapshot payload returned for that member.
-- Saved LinkedIn drafts are not exposed as a documented portability snapshot domain here. `match_drafts_to_member_posts` compares draft texts you already have against published posts; it does not fetch drafts from LinkedIn.
-- `analyze_member_posts` can return very large payloads when `include_posts=true`. Use `post_limit` to cap the embedded `posts` list, or set `include_posts=false` when you only need aggregate metrics.
-- `enrich_member_posts_with_engagement` keeps export discovery and engagement lookup separate. It fetches exported posts first, derives post URNs, then merges in `socialMetadata` and analytics where available.
-- Bulk enrichment defaults to five posts and five base metrics. `max_api_calls` defaults to 50 and caps engagement HTTP attempts, including retries, for that invocation. It is not a persistent daily quota and excludes portability/OAuth calls. Reduce `limit` or the metric selection if the estimated request exceeds the budget. Monitor LinkedIn's daily quota across all sessions and clients.
-- `include_social_metadata` defaults to `false`: analytics approval does not grant social metadata access. Explicit social enrichment uses individual GETs, not BATCH_GET (unavailable in Development tier).
-- Analytics additionally accepts `POST_SAVE`, `POST_SEND`, `LINK_CLICKS`, `PREMIUM_CTA_CLICKS`, `FOLLOWER_GAINED_FROM_CONTENT`, and `PROFILE_VIEW_FROM_CONTENT` through `metric_types` / `analytics_metric_types`. Defaults remain the five base metrics to conserve quota.
-- Bulk lookups stop querying an endpoint on authentication or permission errors. A rate-limit response stops further engagement requests across both endpoints. Post content and completed metrics are retained with per-post `engagement_errors`. Missing metrics remain `null`; genuine zero counts remain `0`.
-- A confirmed `urn:li:share:...` or `urn:li:ugcPost:...` is required. Generic activity URLs/IDs are not guessed into another URN type. If a snapshot has no usable URN, enrichment returns an explicit error and preserves its text. A supplied, confirmed URN can still be tested with `get_member_post_analytics`.
-- Analytics currently returns lifetime totals for single posts. Date-range, daily, aggregated-member and video analytics are not yet exposed by these tools.
+- **Updates.** Der Desktop-Starter lädt bei jedem Serverstart die neueste stabile PyPI-Version. Starte einen laufenden Server neu, um ein Update zu übernehmen. Für neue Einstellungsfelder oder einen neuen Starter importierst du einmal das passende MCPB. `auth_status {}` zeigt die laufende Version unter `data.server_version`. [PyPI](https://pypi.org/project/flin-linkedin-posts-mcp/) · [Desktop-Anleitung](https://github.com/flin-agency/flin-linkedin-posts-mcp/blob/main/docs/claude-desktop-macos.md)
+- **Token und Daten.** Die beiden Verbindungen speichern ihre Tokens standardmässig lokal unter `~/.flin-linkedin-posts-mcp/`. Tool-Ergebnisse gelangen an den MCP-Client und können bei einem Cloud-Client an dessen Anbieter übermittelt werden. `logout {"connection":"analytics"}` entfernt den lokalen Analytics-Token. Widerrufe die App-Freigabe bei Bedarf zusätzlich in deinen LinkedIn-Einstellungen. [Sicherheitsmodell](https://github.com/flin-agency/flin-linkedin-posts-mcp/blob/main/SECURITY.md) · [LinkedIn Developer AI Policy](https://learn.microsoft.com/en-us/linkedin/marketing/developer-ai-policy)
+- **Tools und Kennzahlen.** Die Referenz erklärt Entwurfsabgleich, Datumsbereiche, Tageswerte, optionale Social-Metadata-Rechte und das Zusammenführen persönlicher Texte mit Kennzahlen. [Tool- und API-Referenz](https://github.com/flin-agency/flin-linkedin-posts-mcp/blob/main/docs/linkedin-analytics-access-application.md)
+- **Entwicklung.** Im Checkout mit Python ab 3.11 und `uv` die Befehle `uv sync --locked --extra dev`, `uv run pytest -q` und `uv run ruff check .` ausführen. Der Einstiegspunkt ist `uv run flin-linkedin-posts-mcp`. [Release-Anleitung](https://github.com/flin-agency/flin-linkedin-posts-mcp/blob/main/docs/releasing.md) · [Dokumentationsarchiv](https://github.com/flin-agency/flin-linkedin-posts-mcp/tree/main/docs/archive)
